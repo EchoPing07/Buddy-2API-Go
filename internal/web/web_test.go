@@ -1471,6 +1471,46 @@ if (count('loadAccounts') !== 0) fail('失败后不应整表重拉 loadAccounts'
 
 global.fetch = savedFetch;
 
+// 20) 日志单行截断与详情弹窗（统计页「近期错误」+ 日志页共用）
+if (inst.logOneLine('line1\n  line2\r\n\tline3') !== 'line1 line2 line3') {
+  fail('logOneLine 应将换行与连续空白压成单行: ' + JSON.stringify(inst.logOneLine('line1\n  line2\r\n\tline3')));
+}
+const jsonErr = 'upstream 429: {"code":429,"msg":"rate limit"}';
+const prettyErr = inst.parseLogErrorJSON(jsonErr);
+if (!prettyErr || prettyErr.indexOf('upstream 429:\n{') !== 0 || prettyErr.indexOf('"code": 429') < 0) {
+  fail('parseLogErrorJSON 应支持前缀 + JSON 格式化: ' + JSON.stringify(prettyErr));
+}
+if (inst.parseLogErrorJSON('plain timeout error') !== null) {
+  fail('parseLogErrorJSON 对纯文本应返回 null');
+}
+const sampleLogs = [
+  { id: 101, model: 'claude-sonnet', status_code: 429, error_msg: jsonErr, account_uid: 'uid-x', duration_ms: 1520 },
+  { id: 102, model: 'gpt-5', status_code: 200, error_msg: '', account_uid: '', duration_ms: 420 },
+];
+loads.length = 0;
+inst.accounts = { items: [], loaded: false };
+inst.openLogDetail(sampleLogs[0], sampleLogs, 0);
+if (!inst.logDetail.open || inst.logDetail.idx !== 0 || inst.logDetail.entry.id !== 101) {
+  fail('openLogDetail 未正确打开目标日志');
+}
+if (count('loadAccounts') !== 1) fail('含 account_uid 且尚未加载账号列表时应懒加载 loadAccounts');
+if (!inst.logErrorHasJSON) fail('含 JSON 的错误应识别 logErrorHasJSON=true');
+if (inst.logErrorDisplay.indexOf('\n  "code": 429') < 0) fail('默认 pretty=true 时应展示格式化 JSON');
+inst.logDetail.pretty = false;
+if (inst.logErrorDisplay !== jsonErr) fail('pretty=false 时应展示原始错误文本');
+inst.stepLogDetail(-1);
+if (inst.logDetail.idx !== 0) fail('首条再往前切换应停在 0');
+inst.stepLogDetail(1);
+if (inst.logDetail.idx !== 1 || inst.logDetail.entry.id !== 102) fail('stepLogDetail(1) 应切到下一条');
+inst.stepLogDetail(1);
+if (inst.logDetail.idx !== 1) fail('末条再往后切换应停在末条');
+inst.view = 'dashboard';
+inst.navigate('logs');
+if (inst.logDetail.open) fail('切页时应关闭日志详情弹窗');
+inst.openLogDetail(sampleLogs[0], sampleLogs, 0);
+inst.closeLogDetail();
+if (inst.logDetail.open) fail('closeLogDetail 应关闭弹窗');
+
 console.log('OK ' + JSON.stringify(loads));
 })().catch(function (e) { console.error('FAIL: harness 异常: ' + ((e && e.stack) || e)); process.exit(1); });
 `
@@ -2038,6 +2078,53 @@ func TestAccountPageRemarkUI(t *testing.T) {
 	} {
 		if !strings.Contains(script, want) {
 			t.Errorf("account.js 缺少 %q", want)
+		}
+	}
+}
+
+// TestLogSingleLineAndDetailModalUI 统计页「近期错误」与日志页表格均单行展示，
+// 且共享壳层提供日志详情弹窗（含格式化错误、上一条/下一条与复制）。
+func TestLogSingleLineAndDetailModalUI(t *testing.T) {
+	dashHTML, err := pageFS.ReadFile("pages/dashboard.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	logsHTML, err := pageFS.ReadFile("pages/logs.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	shellHTML, err := pageFS.ReadFile("shell.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dash, logs, shell := string(dashHTML), string(logsHTML), string(shellHTML)
+	for name, html := range map[string]string{"dashboard.html": dash, "logs.html": logs} {
+		if strings.Contains(html, `class="muted-xs wrap"`) {
+			t.Errorf("%s 仍使用多行折行 .wrap 渲染错误信息（应单行截断）", name)
+		}
+		for _, want := range []string{
+			`class="log-row"`,
+			`log-err-preview`,
+			`logOneLine(l.error_msg)`,
+			`openLogDetail(`,
+		} {
+			if !strings.Contains(html, want) {
+				t.Errorf("%s 缺少 %q", name, want)
+			}
+		}
+	}
+	for _, want := range []string{
+		`@keydown.escape.window="if(logDetail.open) closeLogDetail()"`,
+		`x-if="logDetail.open && logDetail.entry"`,
+		`class="modal log-modal"`,
+		`stepLogDetail(-1)`,
+		`stepLogDetail(1)`,
+		`logErrorDisplay`,
+		`copyLogJSON()`,
+		`closeLogDetail()`,
+	} {
+		if !strings.Contains(shell, want) {
+			t.Errorf("shell.html 缺少 %q", want)
 		}
 	}
 }

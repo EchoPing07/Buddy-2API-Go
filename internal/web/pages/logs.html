@@ -29,8 +29,12 @@
             <table>
               <thead><tr><th>时间</th><th>模型</th><th>账号</th><th>Key</th><th>流式</th><th>P / C / T</th><th>积分</th><th>finish</th><th>耗时</th><th>状态</th><th>错误</th></tr></thead>
               <tbody>
-                <template x-for="l in logs" :key="l.id">
-                  <tr>
+                <template x-for="(l, idx) in logs" :key="l.id">
+                  <tr class="log-row" :class="{'is-selected':logDetail.open && logDetail.entry && logDetail.entry.id===l.id}"
+                      tabindex="0" title="点击查看详情"
+                      @click="openLogDetail(l, logs, idx)"
+                      @keydown.enter="openLogDetail(l, logs, idx)"
+                      @keydown.space.prevent="openLogDetail(l, logs, idx)">
                     <td class="muted-xs" x-text="ts(l.created_at,true)"></td>
                     <td x-text="l.model||'—'"></td>
                     <td class="muted-xs mono" :title="l.account_uid" x-text="poolAccountName(l.account_uid)"></td>
@@ -40,8 +44,13 @@
                     <td class="muted-xs" x-text="l.credit||''"></td>
                     <td class="muted-xs" x-text="l.finish_reason||''"></td>
                     <td class="muted-xs" x-text="l.duration_ms!=null?l.duration_ms+'ms':''"></td>
-                    <td><span class="badge" :class="l.status_code>=400?'badge-err':'badge-ok'" x-text="l.status_code"></span></td>
-                    <td class="muted-xs wrap" style="max-width:260px" :title="l.error_msg" x-text="l.error_msg"></td>
+                    <td><span class="badge" :class="logIsError(l)?'badge-err':'badge-ok'" x-text="l.status_code"></span></td>
+                    <td>
+                      <div class="log-err-wrap">
+                        <span class="log-err-preview muted-xs" x-text="logOneLine(l.error_msg)"></span>
+                        <span class="ic ic-sm log-row-arrow" x-html="ic('chevronR')" aria-hidden="true"></span>
+                      </div>
+                    </td>
                   </tr>
                 </template>
               </tbody>

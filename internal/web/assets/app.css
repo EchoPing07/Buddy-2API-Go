@@ -269,9 +269,18 @@ tbody tr:hover{background:color-mix(in oklab,var(--secondary) 55%,transparent)}
 .nav-link.active{background:var(--secondary);color:var(--fg);font-weight:500}
 .nav-link .ic{width:20px;justify-content:center}
 .nav-link .ic svg{width:var(--icon);height:var(--icon)}
-.side-foot{flex-shrink:0;padding:12px 8px 2px;border-top:1px solid color-mix(in oklab,var(--sidebar-border) 70%,transparent)}
-.side-actions{display:flex;gap:8px}
-.side-actions .btn{flex:1}
+.side-foot{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 4px 2px;border-top:1px solid color-mix(in oklab,var(--sidebar-border) 70%,transparent)}
+/* 侧栏底部三态主题切换（浅色 / 深色 / 跟随系统）：与 .seg 同语言，收紧为纯图标槽，
+   与右侧轻量化退出按钮组成单行工具栏，保持侧栏整体的无框极简感。 */
+.theme-seg{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:8px;background:var(--secondary)}
+.theme-seg-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:24px;border:none;border-radius:6px;background:transparent;color:var(--muted-fg);cursor:pointer;transition:background .15s,color .15s,box-shadow .15s}
+.theme-seg-btn .ic svg{width:var(--icon-sm);height:var(--icon-sm)}
+.theme-seg-btn:hover:not(.is-active){color:var(--fg)}
+.theme-seg-btn.is-active{background:var(--popover);color:var(--fg);box-shadow:0 1px 2px rgb(0 0 0/.07),0 0 0 1px color-mix(in oklab,var(--border) 60%,transparent)}
+.dark .theme-seg-btn.is-active{background:oklch(.285 0 0);box-shadow:0 1px 2px rgb(0 0 0/.35),0 0 0 1px rgb(255 255 255/.06)}
+.side-logout{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 9px;border:none;border-radius:7px;background:transparent;color:var(--muted-fg);font-size:var(--fs-xs);font-weight:500;font-family:inherit;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
+.side-logout .ic svg{width:var(--icon-sm);height:var(--icon-sm)}
+.side-logout:hover{background:var(--err-bg);color:var(--err-fg)}
 .topbar{display:flex;align-items:center;justify-content:space-between;height:48px;padding:0 14px;border-bottom:1px solid var(--border);background:var(--bg);position:sticky;top:0;z-index:30}
 @media(min-width:1024px){.topbar{display:none}}
 .content{min-height:100vh;display:flex;flex-direction:column}
@@ -401,6 +410,44 @@ textarea.input{height:auto;padding:8px 11px;line-height:1.5}
 .modal-detail{font-size:var(--fs-2xs);color:var(--muted-fg);line-height:1.6;background:var(--secondary);border-radius:8px;padding:9px 11px;margin:-8px 0 16px}
 .modal-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 @keyframes pop{from{opacity:0;transform:scale(.97) translateY(6px)}to{opacity:1}}
+
+/* ── 日志单行截断与详情弹窗 ── */
+.log-row{cursor:pointer}
+.log-row:hover{background:color-mix(in oklab,var(--secondary) 80%,transparent)}
+.log-row:focus-visible{outline:2px solid color-mix(in oklab,var(--fg) 45%,transparent);outline-offset:-2px}
+.log-row.is-selected{background:color-mix(in oklab,var(--secondary) 95%,transparent)}
+.log-err-wrap{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%}
+.log-err-preview{display:block;min-width:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.log-err-preview-wide{max-width:clamp(200px,36vw,520px)}
+.log-row-arrow{color:var(--muted-fg);opacity:.38;transition:opacity .15s,transform .15s,color .15s}
+.log-row:hover .log-row-arrow,.log-row:focus-visible .log-row-arrow,.log-row.is-selected .log-row-arrow{opacity:1;color:var(--fg);transform:translateX(2px)}
+.log-modal{max-width:640px;max-height:86vh;padding:0;display:flex;flex-direction:column;overflow:hidden}
+.log-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 20px 14px;border-bottom:1px solid color-mix(in oklab,var(--border) 70%,transparent);flex-shrink:0}
+.log-modal-title-wrap{min-width:0;display:flex;flex-direction:column;gap:6px}
+.log-modal-title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.log-modal-model{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;word-break:break-all}
+.log-modal-sub{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:var(--fs-2xs);color:var(--muted-fg)}
+.log-modal-nav{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.log-modal-pos{font-size:var(--fs-2xs);color:var(--muted-fg);padding:0 4px;font-variant-numeric:tabular-nums}
+.log-modal-body{padding:16px 20px 20px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;scrollbar-gutter:stable}
+.log-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(min-width:560px){.log-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.log-metric{background:var(--secondary);border:1px solid color-mix(in oklab,var(--border) 60%,transparent);border-radius:9px;padding:10px 12px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.log-metric-k{font-size:var(--fs-2xs);color:var(--muted-fg)}
+.log-metric-v{font-size:var(--fs-sm);font-weight:600;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.log-metric-sub{font-size:var(--fs-2xs);color:var(--muted-fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.log-err-box{border:1px solid color-mix(in oklab,var(--err-fg) 26%,var(--border));border-radius:10px;background:color-mix(in oklab,var(--err-bg) 45%,var(--secondary));overflow:hidden}
+.log-err-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px 7px 12px;border-bottom:1px solid color-mix(in oklab,var(--err-fg) 16%,var(--border))}
+.log-err-label{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-xs);font-weight:600;color:var(--err-fg)}
+.log-err-label .ic svg{width:var(--icon-sm);height:var(--icon-sm)}
+.log-err-actions{display:flex;align-items:center;gap:4px}
+.log-err-pre{margin:0;padding:12px 14px;max-height:260px;overflow:auto;font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-size:var(--fs-xs);line-height:1.65;color:var(--fg);white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;user-select:text}
+.log-meta{border:1px solid color-mix(in oklab,var(--border) 75%,transparent);border-radius:10px;padding:4px 14px;background:color-mix(in oklab,var(--secondary) 30%,transparent)}
+.log-meta .kv{padding:7px 0;font-size:var(--fs-xs);align-items:center}
+.log-meta .kv+.kv{border-top:1px solid color-mix(in oklab,var(--border) 48%,transparent)}
+.log-meta .kv .k{width:88px;font-size:var(--fs-2xs)}
+.log-meta .kv .v{flex:1;min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.log-modal-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 20px;border-top:1px solid color-mix(in oklab,var(--border) 70%,transparent);background:color-mix(in oklab,var(--secondary) 30%,transparent);flex-shrink:0}
 
 /* ── 提示 / 动画 ── */
 .toasts{position:fixed;right:16px;bottom:16px;z-index:80;display:flex;flex-direction:column;gap:8px;align-items:flex-end}

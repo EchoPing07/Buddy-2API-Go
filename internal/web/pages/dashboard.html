@@ -108,13 +108,22 @@
             <table>
               <thead><tr><th>时间</th><th>模型</th><th>Key</th><th>状态码</th><th>错误信息</th></tr></thead>
               <tbody>
-                <template x-for="l in (stats.recent_errors||[])" :key="l.id">
-                  <tr>
+                <template x-for="(l, idx) in (stats.recent_errors||[])" :key="l.id">
+                  <tr class="log-row" :class="{'is-selected':logDetail.open && logDetail.entry && logDetail.entry.id===l.id}"
+                      tabindex="0" title="点击查看详情"
+                      @click="openLogDetail(l, stats.recent_errors||[], idx)"
+                      @keydown.enter="openLogDetail(l, stats.recent_errors||[], idx)"
+                      @keydown.space.prevent="openLogDetail(l, stats.recent_errors||[], idx)">
                     <td class="muted-xs" x-text="ts(l.created_at)"></td>
                     <td x-text="l.model||'—'"></td>
                     <td class="muted-xs" x-text="l.api_key_name||'—'"></td>
                     <td><span class="badge badge-err" x-text="l.status_code"></span></td>
-                    <td class="muted-xs wrap" style="max-width:340px" x-text="l.error_msg"></td>
+                    <td>
+                      <div class="log-err-wrap">
+                        <span class="log-err-preview log-err-preview-wide muted-xs" x-text="logOneLine(l.error_msg)||'—'"></span>
+                        <span class="ic ic-sm log-row-arrow" x-html="ic('chevronR')" aria-hidden="true"></span>
+                      </div>
+                    </td>
                   </tr>
                 </template>
               </tbody>

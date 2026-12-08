@@ -38,6 +38,7 @@ const ICONS = {
   eye:'<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>',
   eyeOff:'<path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.5 13.5 0 0 0 2 12s3 7 10 7a9.75 9.75 0 0 0 5.39-1.61"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m2 2 20 20"/>',
   box:'<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+  close:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
 };
 
 /* ═══ 页面 key 推导：'/keys' | '/keys/' | '/' → 'keys' | 'dashboard' ═══
@@ -103,6 +104,7 @@ function appShell(){
     exportModal:false,
     exportForm:{scope:'current',uids:[],touched:false},   // 导出方式：current（单个）/ selected（批量）；touched=用户是否动过勾选
     confirmBox:{open:false,title:'',message:'',detail:'',okText:'确定',danger:true,onOk:null},
+    logDetail:{open:false,entry:null,list:[],idx:-1,pretty:true},
     oauth:{state:'',auth_url:'',poll_msg:'等待授权中…',_timer:null,_deadline:0},
     _chartGeom:null,
 
@@ -113,10 +115,14 @@ function appShell(){
       const dark = this.theme==='dark' || (this.theme==='system' && matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.classList.toggle('dark', dark);
     },
-    cycleTheme(){
-      this.theme = this.theme==='light'?'dark':this.theme==='dark'?'system':'light';
+    setTheme(t){
+      if(!['light','dark','system'].includes(t) || this.theme===t) return;
+      this.theme = t;
       localStorage.setItem('buddy2api:theme', this.theme);
       this.applyTheme();
+    },
+    cycleTheme(){
+      this.setTheme(this.theme==='light'?'dark':this.theme==='dark'?'system':'light');
     },
 
     /* ── 图标 ── */
@@ -181,6 +187,7 @@ function appShell(){
       const k = (e.state && e.state.view) || pageKey(location.pathname);
       if(!PAGES[k] || k === this.view) return;   // 同页返回：保留当前页（表单输入、滚动位置都在）
       this.mobileNav = false;                    // 换页了：收起移动端侧栏（与 navigate 一致）
+      this.logDetail.open = false;
       this.view = k;
       this.applyTitle(k);
       this.enter(k);
@@ -193,6 +200,7 @@ function appShell(){
     navigate(k){
       if(!PAGES[k] || k === this.view) return;
       this.mobileNav = false; // 移动端点导航后必须收起侧栏，否则遮罩一直盖着内容
+      this.logDetail.open = false;
       history.replaceState(Object.assign({}, history.state, {scroll: window.scrollY}), '');
       this.view = k;
       history.pushState({view:k}, '', k === 'dashboard' ? '/' : '/' + k);
@@ -241,7 +249,7 @@ function appShell(){
     },
     /* 会话边界：清空「已进场」缓存。401 或退出后再登录属新会话，数据已失效；
        若不清理，afterLogin() → enter(view) 会被 entered 挡下，当前页保留过期前的旧统计 / 旧 Key 列表。 */
-    resetSession(){ this.entered = {}; this.poolLoaded = false; },
+    resetSession(){ this.entered = {}; this.poolLoaded = false; this.logDetail.open = false; },
     /* 凭证被删除：清空账号口径的本地状态并撤销保活。
        此刻已无凭证，不能改成重拉（只会失败弹错）；而状态留着的话，保活会让余额/任务页
        继续展示被删账号的数据。撤销 entered 后下次进入页面重新拉取。 */
@@ -288,6 +296,81 @@ function appShell(){
         detail:o.detail||'', okText:o.okText||'确定', danger:o.danger!==false,
         onOk:()=>{ this.confirmBox.open=false; fn(); },
       };
+    },
+    /* ── 日志详情弹窗（统计页「近期错误」与日志页共用） ── */
+    logOneLine(s){
+      return String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+    },
+    logIsError(l){
+      return !!(l && ((l.status_code || 0) >= 400 || l.error_msg));
+    },
+    logDurationText(ms){
+      if(ms == null) return '—';
+      if(ms >= 1000) return (ms / 1000).toFixed(2) + ' s';
+      return ms + ' ms';
+    },
+    /** 识别整段 JSON 或「前缀 + JSON」（如 "upstream 429: {...}"），返回格式化文本；无合法 JSON 返回 null */
+    parseLogErrorJSON(msg){
+      const s = String(msg == null ? '' : msg).trim();
+      if(!s) return null;
+      if(s[0]==='{' || s[0]==='['){
+        try{
+          const parsed = JSON.parse(s);
+          if(parsed && typeof parsed === 'object') return JSON.stringify(parsed, null, 2);
+        }catch(e){}
+      }
+      for(const ch of ['{','[']){
+        const idx = s.indexOf(ch);
+        if(idx > 0){
+          try{
+            const parsed = JSON.parse(s.slice(idx));
+            if(parsed && typeof parsed === 'object'){
+              return s.slice(0, idx).trimEnd() + '\n' + JSON.stringify(parsed, null, 2);
+            }
+          }catch(e){}
+        }
+      }
+      return null;
+    },
+    get logErrorHasJSON(){
+      return !!(this.logDetail.entry && this.parseLogErrorJSON(this.logDetail.entry.error_msg));
+    },
+    get logErrorDisplay(){
+      const msg = (this.logDetail.entry && this.logDetail.entry.error_msg) || '';
+      if(!msg) return '';
+      if(this.logDetail.pretty){
+        const formatted = this.parseLogErrorJSON(msg);
+        if(formatted) return formatted;
+      }
+      return msg;
+    },
+    openLogDetail(entry, list, idx){
+      if(!entry) return;
+      const arr = Array.isArray(list) && list.length ? list : [entry];
+      let i = typeof idx === 'number' && idx >= 0 && idx < arr.length ? idx : arr.indexOf(entry);
+      if(i < 0) i = 0;
+      this.logDetail = {open:true, entry:arr[i]||entry, list:arr, idx:i, pretty:true};
+      if(entry.account_uid && this.accounts && !this.accounts.loaded && typeof this.loadAccounts === 'function'){
+        this.loadAccounts();
+      }
+    },
+    stepLogDetail(delta){
+      const d = this.logDetail;
+      if(!d.open || !Array.isArray(d.list) || d.list.length <= 1) return;
+      const next = d.idx + delta;
+      if(next < 0 || next >= d.list.length) return;
+      d.idx = next;
+      d.entry = d.list[next];
+      if(d.entry && d.entry.account_uid && this.accounts && !this.accounts.loaded && typeof this.loadAccounts === 'function'){
+        this.loadAccounts();
+      }
+    },
+    closeLogDetail(){
+      this.logDetail.open = false;
+    },
+    copyLogJSON(){
+      if(!this.logDetail.entry) return;
+      this.copy(JSON.stringify(this.logDetail.entry, null, 2));
     },
     /* 全站 8 个复制按钮共用此实现。navigator.clipboard 只在安全上下文（HTTPS / localhost /
        127.0.0.1）存在，而本项目主推局域网 http://<IP>:10082 —— 那里它是 undefined，直接调用

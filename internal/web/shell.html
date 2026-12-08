@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {{if .Title}}<title>{{.Brand}} · {{.Title}}</title>{{else}}<title>{{.Brand}} · 管理后台</title>{{end}}
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='4 7 4 4 20 4 20 7'/%3E%3Cline x1='9' x2='15' y1='20' y2='20'/%3E%3Cline x1='12' x2='12' y1='4' y2='20'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%27-2%200%2052%2052%27%20fill%3D%27none%27%3E%3Cstyle%3Epath%2Crect%7Bfill%3A%23000%7D%40media%28prefers-color-scheme%3Adark%29%7Bpath%2Crect%7Bfill%3A%23fff%7D%7D%3C%2Fstyle%3E%3Cpath%20d%3D%27M28.593%203.128C28.985%202.776%2029.009%202.762%2029.297%202.745C29.763%202.711%2030.189%202.935%2030.916%203.596C32.613%205.139%2034.977%208.309%2036.446%2011.017L37.014%2012.068L37.816%2012.467C38.59%2012.858%2039.859%2013.659%2040.39%2014.09C40.63%2014.288%2040.664%2014.293%2040.913%2014.195C42.039%2013.757%2043.651%2014.338%2045.073%2015.702C46.353%2016.929%2047.579%2019.026%2048.049%2020.776C48.118%2021.057%2048.209%2021.663%2048.242%2022.113C48.349%2023.696%2047.841%2024.961%2046.864%2025.533C46.664%2025.648%2046.651%2025.68%2046.656%2026.177C46.701%2028.548%2046.062%2030.914%2044.779%2033.222C43.329%2035.813%2040.749%2038.495%2037.257%2041.02C35.381%2042.385%2030.945%2044.97%2028.938%2045.878C24.132%2048.041%2020.279%2048.871%2016.933%2048.461C14.937%2048.219%2012.677%2047.44%2011.34%2046.536C10.989%2046.293%2010.933%2046.277%2010.664%2046.354C9.233%2046.765%207.359%2045.921%205.767%2044.154C5.132%2043.447%204.107%2041.713%203.774%2040.784C3.005%2038.612%203.159%2036.651%204.182%2035.48C4.447%2035.179%204.455%2035.166%204.397%2034.659C4.302%2033.829%204.258%2032.601%204.302%2031.808L4.337%2031.067L3.225%2029.101C1.503%2026.038%200.409%2023.465%20-0.013%2021.499C-0.235%2020.422%20-0.221%2019.944%200.052%2019.59C0.219%2019.376%200.765%2019.155%201.423%2019.033C3.08%2018.742%206.695%2019.006%2010.716%2019.716L11.133%2019.788L12.051%2018.976C13.575%2017.626%2014.587%2016.87%2016.453%2015.706C18.398%2014.489%2020.593%2013.488%2023.065%2012.695L23.858%2012.441L24.294%2011.296C25.855%207.176%2027.453%204.138%2028.593%203.128ZM15.518%2024.243C13.754%2025.262%2012.872%2025.771%2012.224%2026.341C9.599%2028.653%208.618%2032.313%209.735%2035.627C10.011%2036.446%2010.52%2037.328%2011.539%2039.092C12.557%2040.856%2013.067%2041.738%2013.638%2042.386C15.949%2045.011%2019.61%2045.993%2022.924%2044.876C23.743%2044.6%2024.625%2044.09%2026.389%2043.071L36.538%2037.212C38.302%2036.194%2039.184%2035.685%2039.832%2035.114C42.457%2032.802%2043.437%2029.141%2042.32%2025.827C42.044%2025.009%2041.534%2024.126%2040.516%2022.362C39.497%2020.598%2038.988%2019.716%2038.418%2019.068C36.106%2016.443%2032.445%2015.462%2029.131%2016.58C28.313%2016.856%2027.431%2017.365%2025.667%2018.384L15.518%2024.243Z%27%2F%3E%3Crect%20x%3D%2716.496%27%20y%3D%2731.334%27%20width%3D%274.009%27%20height%3D%278.326%27%20rx%3D%272.005%27%20transform%3D%27rotate%28-30%2016.496%2031.334%29%27%2F%3E%3Crect%20x%3D%2727.313%27%20y%3D%2725.089%27%20width%3D%274.009%27%20height%3D%278.326%27%20rx%3D%272.005%27%20transform%3D%27rotate%28-30%2027.313%2025.089%29%27%2F%3E%3C%2Fsvg%3E">
 <link rel="stylesheet" href="/assets/app.css">
 <script defer src="/assets/app.js"></script>
 <script defer src="/assets/alpine.js"></script>
 </head>
 <body data-page="{{.Key}}">
-<div x-data="app()" @popstate.window="onPop($event)">
+<div x-data="app()" @popstate.window="onPop($event)" @keydown.escape.window="if(logDetail.open) closeLogDetail()">
 
 <!-- 启动加载 -->
 <template x-if="!ready">
@@ -52,12 +52,9 @@
 
   <!-- 移动端顶栏 -->
   <header class="topbar">
-    <button class="btn btn-ghost btn-icon" @click="mobileNav=true" aria-label="打开导航" x-html="ic('menu')"></button>
+    <button type="button" class="btn btn-ghost btn-icon" @click="mobileNav=true" aria-label="打开导航" x-html="ic('menu')"></button>
     <a class="logo" href="{{.Repo}}" target="_blank" rel="noreferrer" title="在 GitHub 打开项目主页">{{.Brand}}</a>
-    <button class="btn btn-outline btn-sm" @click="cycleTheme()" :title="'点击切换主题（当前：'+themeLabel+'）'">
-      <span class="ic" x-html="ic(theme==='light'?'sun':theme==='dark'?'moon':'monitor')"></span>
-      <span x-text="themeLabel"></span>
-    </button>
+    <button type="button" class="btn btn-ghost btn-icon" @click="cycleTheme()" :title="'切换主题（当前：'+themeLabel+'）'" :aria-label="'切换主题（当前：'+themeLabel+'）'" x-html="ic(theme==='light'?'sun':theme==='dark'?'moon':'monitor')"></button>
   </header>
 
   <!-- 侧边栏 -->
@@ -70,13 +67,15 @@
 {{.Nav}}
     </nav>
     <div class="side-foot">
-      <div class="side-actions">
-        <button class="btn btn-outline btn-sm" @click="cycleTheme()" :title="'点击切换主题（当前：'+themeLabel+'）'">
-          <span class="ic" x-html="ic(theme==='light'?'sun':theme==='dark'?'moon':'monitor')"></span>
-          <span x-text="themeLabel"></span>
-        </button>
-        <button class="btn btn-outline btn-sm" @click="logout()"><span class="ic" x-html="ic('logout')"></span>退出</button>
+      <div class="theme-seg" role="radiogroup" aria-label="外观主题">
+        <button type="button" class="theme-seg-btn" :class="{'is-active':theme==='light'}" role="radio" :aria-checked="theme==='light'?'true':'false'" @click="setTheme('light')" title="浅色" aria-label="浅色主题"><span class="ic" x-html="ic('sun')"></span></button>
+        <button type="button" class="theme-seg-btn" :class="{'is-active':theme==='dark'}" role="radio" :aria-checked="theme==='dark'?'true':'false'" @click="setTheme('dark')" title="深色" aria-label="深色主题"><span class="ic" x-html="ic('moon')"></span></button>
+        <button type="button" class="theme-seg-btn" :class="{'is-active':theme==='system'}" role="radio" :aria-checked="theme==='system'?'true':'false'" @click="setTheme('system')" title="跟随系统" aria-label="跟随系统主题"><span class="ic" x-html="ic('monitor')"></span></button>
       </div>
+      <button type="button" class="side-logout" @click="logout()" title="退出登录">
+        <span class="ic" x-html="ic('logout')"></span>
+        <span>退出</span>
+      </button>
     </div>
   </aside>
 
@@ -91,6 +90,121 @@
     </main>
   </div>
 </div>
+</template>
+
+<!-- ═══ 日志详情弹窗 ═══ -->
+<template x-if="logDetail.open && logDetail.entry">
+  <div class="overlay" @click.self="closeLogDetail()">
+    <div class="modal log-modal" role="dialog" aria-modal="true" aria-label="日志详情">
+      <div class="log-modal-head">
+        <div class="log-modal-title-wrap">
+          <div class="log-modal-title-row">
+            <span class="badge" :class="logIsError(logDetail.entry)?'badge-err':'badge-ok'" x-text="logDetail.entry.status_code || '—'"></span>
+            <span class="log-modal-model" x-text="logDetail.entry.model || '未知模型'"></span>
+          </div>
+          <div class="log-modal-sub">
+            <span class="mono" x-text="'#'+logDetail.entry.id"></span>
+            <span>·</span>
+            <span class="mono" x-text="ts(logDetail.entry.created_at, true)"></span>
+            <template x-if="logDetail.entry.duration_ms != null">
+              <span x-text="'· ' + logDurationText(logDetail.entry.duration_ms)"></span>
+            </template>
+          </div>
+        </div>
+        <div class="log-modal-nav">
+          <template x-if="logDetail.list.length > 1">
+            <div class="row" style="gap:2px;flex-wrap:nowrap">
+              <button type="button" class="btn btn-ghost btn-icon btn-sm" @click="stepLogDetail(-1)" :disabled="logDetail.idx<=0" title="上一条" aria-label="上一条" x-html="ic('chevronL')"></button>
+              <span class="log-modal-pos mono" x-text="(logDetail.idx+1)+'/'+logDetail.list.length"></span>
+              <button type="button" class="btn btn-ghost btn-icon btn-sm" @click="stepLogDetail(1)" :disabled="logDetail.idx>=logDetail.list.length-1" title="下一条" aria-label="下一条" x-html="ic('chevronR')"></button>
+            </div>
+          </template>
+          <button type="button" class="btn btn-ghost btn-icon btn-sm" @click="closeLogDetail()" title="关闭" aria-label="关闭" x-html="ic('close')"></button>
+        </div>
+      </div>
+
+      <div class="log-modal-body">
+        <div class="log-err-box" x-show="logDetail.entry.error_msg">
+          <div class="log-err-head">
+            <span class="log-err-label"><span class="ic" x-html="ic('alert')"></span>错误信息</span>
+            <div class="log-err-actions">
+              <button type="button" class="btn btn-ghost btn-sm" x-show="logErrorHasJSON"
+                      @click="logDetail.pretty=!logDetail.pretty"
+                      x-text="logDetail.pretty?'查看原文':'格式化'"></button>
+              <button type="button" class="btn btn-ghost btn-sm" @click="copy(logErrorDisplay)">
+                <span class="ic" x-html="ic('copy')"></span>复制
+              </button>
+            </div>
+          </div>
+          <pre class="log-err-pre"><code x-text="logErrorDisplay"></code></pre>
+        </div>
+
+        <div class="log-metrics">
+          <div class="log-metric">
+            <span class="log-metric-k">耗时</span>
+            <span class="log-metric-v" x-text="logDurationText(logDetail.entry.duration_ms)"></span>
+            <span class="log-metric-sub mono" x-text="logDetail.entry.duration_ms!=null?logDetail.entry.duration_ms+' ms':'—'"></span>
+          </div>
+          <div class="log-metric">
+            <span class="log-metric-k">Tokens</span>
+            <span class="log-metric-v" x-text="fmt(logDetail.entry.total_tokens)"></span>
+            <span class="log-metric-sub mono" x-text="'P '+fmt(logDetail.entry.prompt_tokens)+' / C '+fmt(logDetail.entry.completion_tokens)"></span>
+          </div>
+          <div class="log-metric">
+            <span class="log-metric-k">Credits 积分</span>
+            <span class="log-metric-v" x-text="logDetail.entry.credit?fmtDosage(logDetail.entry.credit):'0'"></span>
+            <span class="log-metric-sub" x-text="logDetail.entry.usage_present?'上游返回 usage':'未返回 usage'"></span>
+          </div>
+          <div class="log-metric">
+            <span class="log-metric-k">模式 / 结束</span>
+            <span class="log-metric-v" x-text="logDetail.entry.stream?'流式':'非流式'"></span>
+            <span class="log-metric-sub mono" x-text="logDetail.entry.finish_reason||'—'"></span>
+          </div>
+        </div>
+
+        <div class="log-meta">
+          <div class="kv">
+            <span class="k">模型</span>
+            <span class="v">
+              <span class="mono" x-text="logDetail.entry.model||'—'"></span>
+              <button type="button" class="btn btn-ghost btn-sm" x-show="logDetail.entry.model" @click="copy(logDetail.entry.model)">复制</button>
+            </span>
+          </div>
+          <div class="kv">
+            <span class="k">账号</span>
+            <span class="v">
+              <span x-text="poolAccountName(logDetail.entry.account_uid)"></span>
+              <span class="mono muted-xs" x-show="logDetail.entry.account_uid" x-text="logDetail.entry.account_uid"></span>
+              <button type="button" class="btn btn-ghost btn-sm" x-show="logDetail.entry.account_uid" @click="copy(logDetail.entry.account_uid)">复制</button>
+            </span>
+          </div>
+          <div class="kv">
+            <span class="k">API Key</span>
+            <span class="v">
+              <span x-text="logDetail.entry.api_key_name||'—'"></span>
+              <span class="mono muted-xs" x-show="logDetail.entry.api_key_id" x-text="'#'+logDetail.entry.api_key_id"></span>
+            </span>
+          </div>
+          <div class="kv">
+            <span class="k">Usage 来源</span>
+            <span class="v">
+              <span class="badge" :class="logDetail.entry.usage_present?'badge-ok':'badge-muted'" x-text="logDetail.entry.usage_present?'上游返回':'未返回'"></span>
+              <span class="muted-xs" x-show="!logDetail.entry.usage_present">Token 与积分统计可能为 0</span>
+            </span>
+          </div>
+          <div class="kv">
+            <span class="k">时间</span>
+            <span class="v mono" x-text="ts(logDetail.entry.created_at, true)"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="log-modal-foot">
+        <button type="button" class="btn btn-ghost btn-sm" @click="copyLogJSON()"><span class="ic" x-html="ic('copy')"></span>复制 JSON</button>
+        <button type="button" class="btn btn-secondary btn-sm" @click="closeLogDetail()">关闭</button>
+      </div>
+    </div>
+  </div>
 </template>
 
 <!-- ═══ 确认弹窗 ═══ -->
