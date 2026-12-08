@@ -54,6 +54,31 @@ function pageKey(p){
 const PAGES = {};
 function PAGE(id, def){ PAGES[id] = def; }
 
+/* ═══ 版本号解析与比较（SemVer，允许 v 前缀）═══
+ * 非 SemVer 形状（dev、分支名等本地/CI 构建）返回 null，调用方据此跳过更新检查。
+ */
+function parseVer(v){
+  const m = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(String(v||'').trim());
+  return m ? { n:[+m[1], +m[2], +m[3]], pre:m[4]||'' } : null;
+}
+/* a > b 返回 1，a < b 返回 -1，相等返回 0。预发布版低于同号正式版，预发布标识按 SemVer 规则逐段比较。 */
+function cmpVer(a, b){
+  for(let i=0; i<3; i++) if(a.n[i] !== b.n[i]) return a.n[i] > b.n[i] ? 1 : -1;
+  if(a.pre === b.pre) return 0;
+  if(!a.pre) return 1;
+  if(!b.pre) return -1;
+  const pa = a.pre.split('.'), pb = b.pre.split('.');
+  for(let i=0; i<Math.max(pa.length, pb.length); i++){
+    if(pa[i] === undefined) return -1;
+    if(pb[i] === undefined) return 1;
+    const na = /^\d+$/.test(pa[i]), nb = /^\d+$/.test(pb[i]);
+    if(na && nb){ if(+pa[i] !== +pb[i]) return +pa[i] > +pb[i] ? 1 : -1; }
+    else if(na !== nb) return na ? -1 : 1;
+    else if(pa[i] !== pb[i]) return pa[i] > pb[i] ? 1 : -1;
+  }
+  return 0;
+}
+
 /* ═══ 共享层：状态 / 主题 / 图标 / 请求工具 / 登录 ═══ */
 function appShell(){
   return {
@@ -107,6 +132,7 @@ function appShell(){
     logDetail:{open:false,entry:null,list:[],idx:-1,pretty:true},
     oauth:{state:'',auth_url:'',poll_msg:'等待授权中…',_timer:null,_deadline:0},
     _chartGeom:null,
+    update:{latest:'', url:''},   // 仓库有更新版本时非空（见 checkUpdate），驱动侧栏「有更新」标签
 
 
     /* ── 主题 ── */
@@ -146,7 +172,42 @@ function appShell(){
     },
 
     /* ── 登录后进场：刷壳层数据 + 首屏页数据（走 enter，与后续切页同一入口） ── */
-    afterLogin(){ this.loadHealth(); this.enter(this.view); },
+    afterLogin(){ this.loadHealth(); this.enter(this.view); this.checkUpdate(); },
+
+    /* ── 版本更新检查 ──
+     * 由浏览器直接请求 GitHub Releases API（支持 CORS），不经服务端：服务端可能处于无公网的环境，
+     * 而打开后台的人通常能访问 GitHub。未登录 API 按 IP 限流 60 次/小时，故结果在 localStorage
+     * 缓存 6 小时（失败也缓存，避免被限流后每次刷新都重试）。当前版本非 SemVer（dev 等）时不检查。
+     * 任何异常都静默忽略：更新提示是锦上添花，不能影响后台本身。
+     */
+    async checkUpdate(){
+      try{
+        if(typeof document.querySelector !== 'function') return;
+        const meta = n => { const el = document.querySelector('meta[name="'+n+'"]'); return el ? el.content : ''; };
+        const cur = parseVer(meta('app-version'));
+        const repo = meta('app-repo');
+        if(!cur || !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(repo)) return;
+        const KEY = 'buddy2api:latestRelease', TTL = 6*3600*1000;
+        let rel = null;
+        try{ rel = JSON.parse(localStorage.getItem(KEY) || 'null'); }catch(e){}
+        if(!rel || rel.repo !== repo || !(Date.now() - rel.at < TTL) || rel.at > Date.now()){
+          rel = { repo, tag:'', url:'', at:Date.now() };
+          const r = await fetch(repo.replace('https://github.com/', 'https://api.github.com/repos/') + '/releases/latest',
+                                { headers:{ Accept:'application/vnd.github+json' }, credentials:'omit' });
+          if(r.ok){
+            const j = await r.json();
+            rel.tag = String(j.tag_name || '');
+            rel.url = String(j.html_url || '');
+          }
+          try{ localStorage.setItem(KEY, JSON.stringify(rel)); }catch(e){}
+        }
+        const latest = parseVer(rel.tag);
+        if(latest && cmpVer(latest, cur) > 0){
+          const url = rel.url.startsWith(repo + '/') ? rel.url : repo + '/releases/latest';
+          this.update = { latest: rel.tag, url };
+        }
+      }catch(e){ /* 离线 / 被限流 / 响应异常：不提示 */ }
+    },
 
     /* ═══ 软导航：切 view + 换 URL，不重载文档 ═══ */
 

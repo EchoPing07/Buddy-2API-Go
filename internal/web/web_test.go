@@ -68,9 +68,17 @@ func TestBrandLinksToRepo(t *testing.T) {
 func TestVersionInjected(t *testing.T) {
 	h, _ := newTestRouter(t)
 	want := `<p class="login-ver"><span>` + testVersion + `</span></p>`
+	side := `<span class="side-ver" title="当前版本">` + testVersion + `</span>`
+	meta := `<meta name="app-version" content="` + testVersion + `">`
 	for _, p := range h.Pages() {
+		if !strings.Contains(string(p.HTML), meta) {
+			t.Errorf("%s: 缺少供更新检查读取的版本 meta %q", p.Key, meta)
+		}
 		if !strings.Contains(string(p.HTML), want) {
 			t.Errorf("%s: 缺少注入的版本号标记 %q", p.Key, want)
+		}
+		if !strings.Contains(string(p.HTML), side) {
+			t.Errorf("%s: 侧栏缺少注入的版本号标记 %q", p.Key, side)
 		}
 	}
 }
@@ -1557,6 +1565,99 @@ func TestPageLayerDoesNotShadowShell(t *testing.T) {
 	}
 	if out, err := exec.Command(node, args...).CombinedOutput(); err != nil {
 		t.Fatalf("页面层与共享层存在重名成员: %v\\n%s", err, out)
+	}
+}
+
+// updateHarnessJS 版本更新检查：SemVer 比较规则 + checkUpdate 的请求/缓存/跳过语义。
+const updateHarnessJS = `
+(async function () {
+const fs = require('fs');
+const src = process.argv.slice(2).map(function (f) { return fs.readFileSync(f, 'utf8'); }).join('\n');
+let store = {};
+global.localStorage = { getItem: function (k) { return k in store ? store[k] : null; }, setItem: function (k, v) { store[k] = String(v); } };
+let metas = {};
+global.document = {
+  documentElement: { classList: { toggle: function () {} } },
+  body: { dataset: { page: 'dashboard' } },
+  querySelectorAll: function () { return []; },
+  querySelector: function (sel) { const m = /name="([^"]+)"/.exec(sel); return m && m[1] in metas ? { content: metas[m[1]] } : null; },
+};
+global.matchMedia = function () { return { matches: false, addEventListener: function () {} }; };
+global.window = { addEventListener: function () {} };
+let calls = [], reply = { ok: true, json: { tag_name: 'v0.5.0', html_url: 'https://github.com/o/r/releases/tag/v0.5.0' } };
+global.fetch = async function (url) { calls.push(String(url)); return { ok: reply.ok, status: reply.ok ? 200 : 403, json: async function () { return reply.json; } }; };
+const api = eval(src + '\n;({ app: app, parseVer: parseVer, cmpVer: cmpVer });');
+function fail(m) { console.error('FAIL: ' + m); process.exit(1); }
+function cmp(a, b) { return api.cmpVer(api.parseVer(a), api.parseVer(b)); }
+
+// 比较规则
+[['v0.4.3', 'v0.4.2', 1], ['v0.10.0', 'v0.9.9', 1], ['v1.0.0', 'v1.0.0', 0], ['0.4.2', 'v0.4.2', 0],
+ ['v1.0.0', 'v1.0.0-rc.1', 1], ['v1.0.0-rc.2', 'v1.0.0-rc.10', -1], ['v1.0.0-alpha', 'v1.0.0-alpha.1', -1],
+ ['v1.0.0-1', 'v1.0.0-alpha', -1], ['v0.4.1', 'v0.4.2', -1]].forEach(function (c) {
+  if (cmp(c[0], c[1]) !== c[2]) fail('cmpVer(' + c[0] + ', ' + c[1] + ') = ' + cmp(c[0], c[1]) + '，期望 ' + c[2]);
+});
+['dev', 'vmain', '', 'v1.2', 'v1.2.3.4'].forEach(function (v) { if (api.parseVer(v) !== null) fail('parseVer(' + v + ') 应为 null'); });
+
+// 1) 有更新：请求 Releases API 并设置 update
+metas = { 'app-version': 'v0.4.2', 'app-repo': 'https://github.com/o/r' };
+let inst = api.app();
+await inst.checkUpdate();
+if (calls.length !== 1 || calls[0] !== 'https://api.github.com/repos/o/r/releases/latest') fail('请求地址不对: ' + JSON.stringify(calls));
+if (inst.update.latest !== 'v0.5.0' || inst.update.url !== 'https://github.com/o/r/releases/tag/v0.5.0') fail('未设置更新信息: ' + JSON.stringify(inst.update));
+
+// 2) 缓存期内不重复请求
+inst = api.app();
+await inst.checkUpdate();
+if (calls.length !== 1) fail('缓存期内不应重复请求');
+if (inst.update.latest !== 'v0.5.0') fail('命中缓存时仍应提示更新');
+
+// 3) 已是最新：不提示
+metas['app-version'] = 'v0.5.0';
+inst = api.app();
+await inst.checkUpdate();
+if (inst.update.latest) fail('已是最新版本不应提示');
+
+// 4) dev 构建：不发请求
+store = {}; calls = [];
+metas['app-version'] = 'dev';
+inst = api.app();
+await inst.checkUpdate();
+if (calls.length || inst.update.latest) fail('dev 构建不应检查更新');
+
+// 5) 请求失败（如被限流）：不提示，且失败结果同样缓存
+metas['app-version'] = 'v0.4.2';
+reply = { ok: false, json: {} };
+inst = api.app();
+await inst.checkUpdate();
+await inst.checkUpdate();
+if (calls.length !== 1 || inst.update.latest) fail('失败应静默且被缓存: ' + JSON.stringify(calls));
+
+// 6) 发布链接不属于本仓库时回退到 releases/latest
+store = {}; calls = [];
+reply = { ok: true, json: { tag_name: 'v0.6.0', html_url: 'https://evil.example/x' } };
+inst = api.app();
+await inst.checkUpdate();
+if (inst.update.url !== 'https://github.com/o/r/releases/latest') fail('非本仓库链接未回退: ' + inst.update.url);
+console.log('OK');
+})().catch(function (e) { console.error(e); process.exit(1); });
+`
+
+// TestFrontendUpdateCheck 用 node 驱动真实 app.js，守住版本更新检查的比较规则与请求/缓存语义。无 node 时跳过。
+func TestFrontendUpdateCheck(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("未找到 node，跳过更新检查测试")
+	}
+	harness := filepath.Join(t.TempDir(), "update.cjs")
+	if err := os.WriteFile(harness, []byte(updateHarnessJS), 0o600); err != nil {
+		t.Fatalf("写入 harness 失败: %v", err)
+	}
+	args := []string{harness, filepath.Join("assets", "app.js")}
+	for _, p := range pages {
+		args = append(args, filepath.Join("assets", "pages", p.key+".js"))
+	}
+	if out, err := exec.Command(node, args...).CombinedOutput(); err != nil {
+		t.Fatalf("更新检查测试失败: %v\n%s", err, out)
 	}
 }
 

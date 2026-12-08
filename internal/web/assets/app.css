@@ -261,9 +261,17 @@ tbody tr:hover{background:color-mix(in oklab,var(--secondary) 55%,transparent)}
   .sidebar{transform:translateX(-100%)}
   .sidebar.open{transform:none;box-shadow:0 0 60px rgba(0,0,0,.3)}
 }
-.side-head{display:flex;align-items:center;justify-content:space-between;padding:0 10px;height:28px}
+/* 侧栏品牌区：品牌名 / 版本号两行，保持纯文字的极简感 */
+.side-head{display:flex;align-items:center;padding:0 10px}
+.brand-text{min-width:0;display:flex;flex-direction:column;gap:6px}
+.brand-text .logo{display:block;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side-ver-row{display:flex;align-items:center;gap:6px;min-width:0}
+.side-ver{display:inline-block;min-width:0;padding:1px 6px;border-radius:5px;background:var(--secondary);color:var(--muted-fg);font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;font-size:var(--fs-2xs);line-height:1.5;letter-spacing:.02em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 有新版本时追加在版本号同行：与版本号同一套字体与配色，仅悬停时提亮以示可点击 */
+.side-update{flex-shrink:0;display:inline-block;padding:1px 6px;border-radius:5px;background:var(--secondary);color:var(--muted-fg);font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;font-size:var(--fs-2xs);line-height:1.5;letter-spacing:.02em;white-space:nowrap;transition:background .15s,color .15s}
+.side-update:hover{background:var(--accent);color:var(--fg)}
 .logo{display:flex;align-items:center;gap:8px;font-size:var(--fs-lg);font-weight:700;letter-spacing:-.02em;cursor:pointer}
-.sidenav{margin-top:26px;flex:1;overflow-y:auto;padding:0 4px 8px;display:flex;flex-direction:column;gap:2px}
+.sidenav{margin-top:24px;flex:1;overflow-y:auto;padding:0 4px 8px;display:flex;flex-direction:column;gap:2px}
 .nav-link{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:8px;font-size:var(--fs-sm);color:var(--muted-fg);cursor:pointer;transition:background .12s,color .12s}
 .nav-link:hover{background:color-mix(in oklab,var(--secondary) 55%,transparent);color:var(--fg)}
 .nav-link.active{background:var(--secondary);color:var(--fg);font-weight:500}
