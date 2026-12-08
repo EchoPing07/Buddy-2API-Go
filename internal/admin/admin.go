@@ -1288,13 +1288,9 @@ func resourceAccountKey(a resourceAccount) string {
 	return hex.EncodeToString(h.Sum(nil)[:8])
 }
 
-// resourceCacheKey 构造 per-uid 余额缓存键（v4 新增 expire_at 且按 uid 隔离）。
+// resourceCacheKey 构造 per-uid 余额缓存键（委托 store.ResourceCacheKey，与 proxy 共用同一口径）。
 func resourceCacheKey(uid string) string {
-	uid = strings.TrimSpace(uid)
-	if uid == "" {
-		return "v4:default"
-	}
-	return "v4:" + uid
+	return store.ResourceCacheKey(uid)
 }
 
 // resourceCacheStaleKeys 升级时一并清理的旧版全局缓存键；删除操作幂等。
@@ -2415,12 +2411,13 @@ func (h *Handler) putSettings(w http.ResponseWriter, r *http.Request) {
 // ── 实验特性 ──
 
 // getExperiments 读实验特性开关（GET /admin/experiments）。
-// 多账号调度为原生常驻，此处保留可独立关闭的 embeddings/images。
+// 多账号调度为原生常驻，此处保留可独立关闭的 embeddings/images/balance。
 func (h *Handler) getExperiments(w http.ResponseWriter, r *http.Request) {
 	cfg := h.cfg.Get()
 	jsonWrite(w, http.StatusOK, map[string]any{
 		"embeddings_enabled": cfg.EmbeddingsEnabled,
 		"images_enabled":     cfg.ImagesEnabled,
+		"balance_enabled":    cfg.BalanceEnabled,
 	})
 }
 
@@ -2430,6 +2427,7 @@ func (h *Handler) putExperiments(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		EmbeddingsEnabled *bool `json:"embeddings_enabled"`
 		ImagesEnabled     *bool `json:"images_enabled"`
+		BalanceEnabled    *bool `json:"balance_enabled"`
 		PoolEnabled       any   `json:"pool_enabled"`
 		PoolSessionTTL    any   `json:"pool_session_ttl"`
 		PoolMaxRetry      any   `json:"pool_max_retry"`
@@ -2441,17 +2439,20 @@ func (h *Handler) putExperiments(w http.ResponseWriter, r *http.Request) {
 	}
 	hasLegacyPool := req.PoolEnabled != nil || req.PoolSessionTTL != nil ||
 		req.PoolMaxRetry != nil || req.PoolCoolMaxMin != nil || req.PoolProbeCron != nil
-	if req.EmbeddingsEnabled == nil && req.ImagesEnabled == nil && !hasLegacyPool {
+	if req.EmbeddingsEnabled == nil && req.ImagesEnabled == nil && req.BalanceEnabled == nil && !hasLegacyPool {
 		jsonErr(w, http.StatusBadRequest, "未提供任何可修改的字段")
 		return
 	}
-	if req.EmbeddingsEnabled != nil || req.ImagesEnabled != nil {
+	if req.EmbeddingsEnabled != nil || req.ImagesEnabled != nil || req.BalanceEnabled != nil {
 		if err := h.cfg.Update(func(c *config.Config) error {
 			if req.EmbeddingsEnabled != nil {
 				c.EmbeddingsEnabled = *req.EmbeddingsEnabled
 			}
 			if req.ImagesEnabled != nil {
 				c.ImagesEnabled = *req.ImagesEnabled
+			}
+			if req.BalanceEnabled != nil {
+				c.BalanceEnabled = *req.BalanceEnabled
 			}
 			return nil
 		}); err != nil {

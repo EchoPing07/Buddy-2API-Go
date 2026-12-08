@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite" // 纯 Go SQLite 驱动
@@ -859,6 +860,16 @@ var cacheTables = map[string]bool{
 	"resource_cache": true,
 	"checkin_cache":  true,
 	"growth_cache":   true,
+}
+
+// ResourceCacheKey 构造 per-uid 余额缓存键（v4 新增 expire_at 且按 uid 隔离）。
+// admin 与 proxy 共用同一键格式，避免两处漂移。
+func ResourceCacheKey(uid string) string {
+	uid = strings.TrimSpace(uid)
+	if uid == "" {
+		return "v4:default"
+	}
+	return "v4:" + uid
 }
 
 // GetCache 读缓存（resource_cache / checkin_cache / growth_cache 共用），TTL 秒内有效。

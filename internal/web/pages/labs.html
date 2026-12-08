@@ -87,5 +87,48 @@
           </template>
         </div>
 
-        <p class="field-hint">实验特性依赖上游非公开接口，可能随时变动、失效或被移除；开关状态保存在 config.json，env <span class="mono">BUDDY2API_EMBEDDINGS_ENABLED</span> / <span class="mono">BUDDY2API_IMAGES_ENABLED</span> 可强制覆盖。</p>
+        <!-- ═══ 账户余额 ═══ -->
+        <div class="card">
+          <div class="card-head"><h3>账户余额</h3></div>
+          <div class="switch-row">
+            <div>
+              <div class="sw-label">余额端点 /v1/user/balance</div>
+              <p class="field-hint" x-text="labs.balance_enabled
+                ? '已开启：返回当前区域可用账号汇总积分（Credits），兼容 DeepSeek /user/balance 字段结构'
+                : '默认关闭；开启后暴露 GET /v1/user/balance（兼 /user/balance），关闭时端点返回 403'"></p>
+            </div>
+            <button type="button" class="switch" :class="{on:!!labs.balance_enabled}"
+                    @click="toggleBalance()" aria-label="切换余额端点"></button>
+          </div>
+
+          <template x-if="labs.balance_enabled">
+            <div>
+              <div class="kv">
+                <span class="k">余额端点</span>
+                <span class="v"><span class="mono" x-text="balanceUrl"></span></span>
+                <button class="btn btn-ghost btn-sm" @click="copy(balanceUrl)">复制</button>
+              </div>
+              <div class="kv">
+                <span class="k">兼容别名</span>
+                <span class="v"><span class="mono" x-text="balanceAliasUrl"></span></span>
+                <button class="btn btn-ghost btn-sm" @click="copy(balanceAliasUrl)">复制</button>
+              </div>
+              <div class="label code-label">调用示例</div>
+              <div class="code-wrap">
+                <button class="btn btn-ghost btn-sm code-copy" @click="copy(balanceCurlSample)"
+                        title="复制余额示例" aria-label="复制余额示例">
+                  <span class="ic" x-html="ic('copy')"></span>
+                </button>
+                <pre class="code-block"><code x-text="balanceCurlSample"></code></pre>
+              </div>
+              <div class="field-hint code-hint">
+                <div>* 仅汇总当前区域内参与号池调度的可用账号（自动排除跨区、手动禁用与自动禁用账号），不暴露单号标识</div>
+                <div>* 纯读本地缓存与号池探测快照，零上游调用；数值随后台定时探测与余额页刷新自动更新</div>
+                <div>* 响应包含 <span class="mono">total_credits</span> 及 DeepSeek 兼容的 <span class="mono">is_available</span> / <span class="mono">balance_infos</span>（单位 <span class="mono">CREDITS</span>）</div>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <p class="field-hint">实验特性依赖上游非公开接口，可能随时变动、失效或被移除；开关状态保存在 config.json，env <span class="mono">BUDDY2API_EMBEDDINGS_ENABLED</span> / <span class="mono">BUDDY2API_IMAGES_ENABLED</span> / <span class="mono">BUDDY2API_BALANCE_ENABLED</span> 可强制覆盖。</p>
       </section>

@@ -133,6 +133,8 @@ func main() {
 		r.Post("/v1/images/generations", proxyH.ImagesGenerations)
 		r.Post("/v1/images/edits", proxyH.ImagesEdits)
 		r.Get("/v1/models", proxyH.Models)
+		r.Get("/v1/user/balance", proxyH.UserBalance)
+		r.Get("/user/balance", proxyH.UserBalance)
 	})
 
 	// 管理后台 API

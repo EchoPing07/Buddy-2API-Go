@@ -496,6 +496,23 @@ func TestImagesEnabledEnvOverride(t *testing.T) {
 	}
 }
 
+func TestBalanceEnabledEnvOverride(t *testing.T) {
+	t.Setenv("BUDDY2API_BALANCE_ENABLED", "true")
+	m, err := Load(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !m.Get().BalanceEnabled {
+		t.Fatal("env 应开启余额实验")
+	}
+	if err := m.Update(func(c *Config) error { c.BalanceEnabled = false; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if !m.Get().BalanceEnabled {
+		t.Error("env 锁定字段不得被 Update 覆盖")
+	}
+}
+
 // TestPoolStrategyEnvOverride 验证 BUDDY2API_POOL_STRATEGY 覆盖与 Update 保护，及非法 env 回退。
 func TestPoolStrategyEnvOverride(t *testing.T) {
 	t.Run("valid env locked against Update", func(t *testing.T) {
