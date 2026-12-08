@@ -3,14 +3,16 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE.txt)
 [![Go Version](https://img.shields.io/badge/Go-1.25+-blue)](go.mod)
 
-> 用 Go 实现的 **CodeBuddy / WorkBuddy 转 OpenAI 兼容代理网关**：单一活动账号（可手动切换）、单二进制、内置 Web 管理面板。
+> 用 Go 实现的 **CodeBuddy / WorkBuddy 转 OpenAI 兼容代理网关**：多账号号池负载均衡、单二进制、内置 Web 管理面板。
 >
 > 项目地址：<https://github.com/EchoPing07/Buddy-2API-Go>
 
 - `POST /v1/chat/completions` —— OpenAI 兼容对话（流式透传 / 非流式聚合）
 - `POST /v1/embeddings` —— OpenAI 兼容嵌入（模型 `bge-m3`，1024 维；**实验特性，默认关闭**，管理后台「实验」页开启）
+- `POST /v1/images/generations` & `POST /v1/images/edits` —— OpenAI 兼容文生图 / 改图（**实验特性，默认关闭**，国内/国际区均支持，管理后台「实验」页开启）
+- `GET /v1/user/balance`（兼别名 `/user/balance`）—— 类 DeepSeek 协议账户余额查询，汇总当前区域可用账号 Credits（**实验特性，默认关闭**，管理后台「实验」页开启）
 - `GET /v1/models` —— 实时模型列表（从上游 `/v3/config` 动态拉取并缓存，cn / global 两套端点自动适配）
-- 内置 Web 管理后台 —— OAuth 登录、API Key 管理、官方余额、每日签到、成长任务、请求日志、仪表盘等
+- 内置 Web 管理后台 —— OAuth 登录、多账号号池调度、API Key 管理、官方余额、每日签到、成长任务、请求日志、仪表盘等
 - 默认中国端点（`copilot.tencent.com`），可切换国际端点（`www.codebuddy.ai`）
 
 ## ⚠️ 声明
@@ -25,9 +27,8 @@
 
 | 模块          | 说明                                                      |
 | ----------- | ------------------------------------------------------- |
-| 单一活动账号      | 同一时刻只有一份活动凭证（`data/token.json`），OAuth 登录              |
-| 多账号切换       | 登录 / 导入的凭证自动存档到 `data/accounts/`，账号页一键切换（手动，不轮询） |
-| 凭证导入导出      | 导出弹窗可选「当前 / 全部 / 选择」账号，统一输出凭证包；导入分「单个账号」（token.json / 手填 JWT）与「批量导入」（凭证包一次入档，不切换当前账号） |
+| 多账号与号池      | 活动凭证存 `data/token.json`，所有登录/导入账号自动存档到 `data/accounts/`，支持一键切换；内置多账号号池负载均衡（`expire_first` / `balanced` / `credits_first`、会话粘性、429/402/401 换号重试、模型冷却与定时探测恢复） |
+| 凭证导入导出      | 导出弹窗分「单个导出（当前活动账号）/ 批量导出（默认全选、可勾改）」，统一输出凭证包；导入分「单个账号」（token.json / 手填 JWT）与「批量导入」（凭证包一次入档，不切换当前账号） |
 | OpenAI 兼容端点 | `/v1/chat/completions`（流式 / 非流式）、`/v1/embeddings`（实验，默认关）、`/v1/images/generations` 与 `/v1/images/edits`（生图实验，默认关，国内/国际均支持）、`/v1/user/balance` 与 `/user/balance`（账户余额实验，默认关，类 DeepSeek 协议汇总当前区可用账号 Credits）、`/v1/models`、`/health` |
 | 多 API Key   | 随机 / 自定义 Key，支持备注、启停、使用量统计                              |
 | 官方余额        | 实时拉取额度包明细，本地聚合可用额度（剔除周期外幻影/已过期包），官方 TotalDosage 对照展示，标注到期 / 临期，可一键隐藏已用完 / 已过期额度包 |
@@ -163,6 +164,30 @@ curl http://127.0.0.1:10082/v1/embeddings \
   -d '{"model":"bge-m3","input":["你好，世界"]}'
 ```
 
+生图 / 改图（`/v1/images/generations`、`/v1/images/edits`，实验特性：先在管理后台「实验」页开启，默认关闭；一次一张 `n=1`，支持 `response_format` 为 `url`（默认）或 `b64_json`，模型按区域自动发现并回退国内 `hunyuan-image-alpha(-edit)` / 国际 `hy-image-3.5`）：
+
+```bash
+# 文生图（model / size 均可省略，默认当前区首个 text-to-image 模型与 1024x1024）
+curl http://127.0.0.1:10082/v1/images/generations \
+  -H "Authorization: Bearer sk-..." \
+  -H "Content-Type: application/json" \
+  -d '{"model":"hunyuan-image-alpha","prompt":"一只在窗台晒太阳的橘猫","size":"1024x1024","response_format":"url"}'
+
+# 改图（支持 multipart/form-data 上传原图与可选 mask，或 application/json 传 data:image/*;base64,...）
+curl http://127.0.0.1:10082/v1/images/edits \
+  -H "Authorization: Bearer sk-..." \
+  -F "model=hunyuan-image-alpha-edit" \
+  -F "prompt=把背景换成雪山日落" \
+  -F "image=@input.png"
+```
+
+账户余额（`/v1/user/balance` 或 `/user/balance`，实验特性：先在管理后台「实验」页开启，默认关闭；汇总当前区域参与号池调度的可用账号总 Credits，纯读本地缓存与探测快照、零上游调用）：
+
+```bash
+curl http://127.0.0.1:10082/v1/user/balance \
+  -H "Authorization: Bearer sk-..."
+```
+
 ## 🖥️ 命令行参数
 
 | 参数 | 说明 |
@@ -178,7 +203,10 @@ curl http://127.0.0.1:10082/v1/embeddings \
 |---|---|
 | `POST /v1/chat/completions` | OpenAI 兼容 chat（流式透传 / 非流式聚合） |
 | `POST /v1/embeddings` | OpenAI 兼容嵌入（**实验特性，默认关闭**，在管理后台「实验」页开启；关闭时返回 403 `embeddings_disabled`）。`input` 支持字符串 / 字符串数组；模型名透传上游，已知可用仅 `bge-m3`，未知模型返回 404 `model_not_found` |
-| `GET /v1/models` | 模型列表（craft 可用集 + 嵌入模型（仅实验开关开启时），从 `/v3/config` 动态拉取并缓存） |
+| `POST /v1/images/generations` | OpenAI 兼容文生图（**实验特性，默认关闭**，在管理后台「实验」页开启；关闭时返回 403 `images_disabled`）。仅接受 `application/json`，支持 `model`（缺省取当前区首个 `text-to-image` 模型；回退国内 `hunyuan-image-alpha` / 国际 `hy-image-3.5`）、`prompt`、`size`（默认 `1024x1024`，总像素 ≤ 4M）、`n`（仅 `1`）、`response_format`（`url` / `b64_json`）；走号池并对 429/402/401 换号重试 |
+| `POST /v1/images/edits` | OpenAI 兼容改图（**实验特性，默认关闭**，与文生图共用开关）。支持 `multipart/form-data`（`image`/`images` 与可选 `mask` 文件，单张 ≤ 8MiB）及 `application/json`（`image` 为 `data:image/*;base64,...` 或其数组，可选 `mask`）；国内默认 `hunyuan-image-alpha-edit`，国际区以 `/v3/config` 实际下发为准 |
+| `GET /v1/user/balance` `GET /user/balance` | 账户余额查询（**实验特性，默认关闭**，关闭时返回 403 `balance_disabled`）。类 DeepSeek `/user/balance` 字段结构，纯读本地缓存与号池探测快照（零上游调用），汇总当前区域可用账号总 Credits（不暴露具体账号标识） |
+| `GET /v1/models` | 模型列表（craft 可用集 + 嵌入模型与图像模型（分别在对应实验开关开启时追加），从 `/v3/config` 动态拉取并缓存） |
 | `GET /health` | 健康检查（`status` / `region` / `has_token` / `expired` / `version`） |
 
 ### 管理后台（`/admin/*`，Cookie 会话）
@@ -190,9 +218,9 @@ curl http://127.0.0.1:10082/v1/embeddings \
 | `POST /admin/account/refresh` `POST /admin/account/test` `DELETE /admin/account` | 手动刷新 / 测试凭证 / 清空凭证（仅清空会一并清旧账号缓存并复位调度器日内状态） |
 | `POST /admin/account/import` `POST /admin/account/import/batch` | 导入凭证：单账号（JWT，`"activate":true` 为「导入并启用」，缺省仅导入）/ 批量导入凭证包（**恒只入档**，不切换当前账号） |
 | `GET /admin/account/export?scope=current\|selected` | 导出凭证包（JSON，内含 `access_token`）。单账号与多账号同构：`current`=单个（当前活动账号）、`selected`=批量（配 `uids=a,b`） |
-| `GET /admin/accounts` `POST /admin/accounts/{uid}/activate` `DELETE /admin/accounts/{uid}` | 已存账号列表（仅元信息）/ 切换当前账号 / 移除档案（当前账号不可移除） |
+| `GET /admin/accounts` `PUT /admin/accounts/{uid}` `POST /admin/accounts/{uid}/activate` `DELETE /admin/accounts/{uid}` | 已存账号列表（仅元信息）/ 修改账号档案元信息 / 切换当前账号 / 移除档案（当前账号不可移除） |
 | `GET /admin/resources` | 官方余额（带缓存，`?force=1` 强刷） |
-| `GET /admin/checkin/status` `POST /admin/checkin/claim` | 签到状态 / 领取 |
+| `GET /admin/checkin/status` `POST /admin/checkin/claim` `GET /admin/checkin/summary` `POST /admin/checkin/claim_all` | 签到状态 / 领取 / 多账号签到汇总 / 全部账号一键签到 |
 | `GET /admin/growth/overview` | 成长任务总览（连登 / 热力格 / 猫猫 / 抽奖聚合，60s 缓存，`?force=1` 强刷） |
 | `POST /admin/growth/run` `POST /admin/growth/report` `POST /admin/growth/travel` | 手动执行完整任务链 / 活跃上报（`{count}` 显式指定 1-10，缺省交由服务端按「配置条数 + 波动数」随机）/ 旅行巡检 |
 | `POST /admin/growth/adopt` `POST /admin/growth/redeem` `POST /admin/growth/lottery` `POST /admin/growth/makeup` `POST /admin/growth/bonus` | 手动领养 / 兑换（`{tier}`=7d/14d/28d）/ 抽奖（抽完 chances）/ 补签（`{date}` 缺省昨日 CST）/ 领新手礼包与活动补偿 |
@@ -209,7 +237,9 @@ curl http://127.0.0.1:10082/v1/embeddings \
 | `GET /admin/logs` | 请求日志（分页 + 筛选 model/key/status） |
 | `GET /admin/stats` | 仪表盘聚合 |
 | `GET /admin/settings` `PUT /admin/settings` | 读 / 改配置（密码、region、签到、cron 等） |
-| `GET /admin/experiments` `PUT /admin/experiments` | 实验特性开关（读 / 改 `{embeddings_enabled}`；env `BUDDY2API_EMBEDDINGS_ENABLED` 强制时 PUT 不生效） |
+| `GET /admin/experiments` `PUT /admin/experiments` | 实验特性开关（读 / 改 `{embeddings_enabled, images_enabled, balance_enabled}`；对应 `BUDDY2API_*_ENABLED` env 强制时 PUT 不生效） |
+| `GET /admin/pool` `PUT /admin/pool/strategy` `POST /admin/pool/reset` | 号池状态快照 / 切换路由策略（`expire_first` / `balanced` / `credits_first`）/ 清空全部会话粘性绑定 |
+| `POST /admin/pool/accounts/{uid}/disable\|enable\|probe` `POST /admin/pool/probe_all` `POST /admin/pool/cool/{uid}/{model}/clear` | 手动禁用 / 启用 / 单号探测（限频 30s）/ 全池探测 / 手动清除 `(账号, 模型)` 冷却 |
 | `GET /admin/models` `POST /admin/models/refresh` | 模型列表（含当前生效倍率）/ 手动重新拉取 `/v3/config`。倍率取自上游 `models[].credits` 与 `modelPromotions` 折扣活动，按请求时刻实时评估时段窗口；仅作展示参考，非计费接口 |
 
 ### Web（go:embed 多页 + 软导航，无构建步骤、无外部依赖）
@@ -223,7 +253,7 @@ curl http://127.0.0.1:10082/v1/embeddings \
 页面与静态资源均接受 **GET / HEAD**；其余方法回统一 JSON `405`（`Allow: GET, HEAD`）。末斜杠只作别名：
 `/keys/` → 308 → `/keys`（`/dashboard[/]` → 308 → `/`），一个页面只有一个规范 URL。
 
-> 每页都是独立文档（`<title>` / `data-page` 各自正确），但内容区常驻全部 7 个 view：侧边栏 `<a href>` 由
+> 每页都是独立文档（`<title>` / `data-page` 各自正确），但内容区常驻全部 8 个 view：侧边栏 `<a href>` 由
 > `app.js` 拦截为软导航（切 view + `pushState` 换 URL），因此切页不重载文档、不重新请求资源、已加载数据保活。
 > 保活例外：任务 / 日志两页声明 `realtime`，**每次进入都会刷新**（这两页会被后端按天/定时改写），
 > 间隔 <5s 的重复进入退化为保活；会话过期（401）或退出登录会清空保活缓存，重新登录后当前页重新拉数据。
@@ -266,6 +296,12 @@ curl http://127.0.0.1:10082/v1/embeddings \
 | `BUDDY2API_CHAT_TIMEOUT_SECONDS` | chat 上游响应头超时秒数（默认 60，1-3600）。上游自请求发出至开始响应的等待上限，超时即中止本次请求；流式连接建立后（含推理阶段）不再受超时约束。也可在管理后台「设置 → 基本」修改，改后需重启生效 |
 | `BUDDY2API_EMBEDDINGS_ENABLED` | 嵌入端点实验开关强制值（`true`/`false`；设置后管理后台「实验」页的开关不再生效） |
 | `BUDDY2API_IMAGES_ENABLED` | 生图/改图端点实验开关强制值（默认关闭；国内与国际区均可用，env 设置后管理后台开关不再生效） |
+| `BUDDY2API_BALANCE_ENABLED` | 账户余额查询端点实验开关强制值（默认关闭；暴露 `GET /v1/user/balance` 与 `/user/balance`，env 设置后管理后台开关不再生效） |
+| `BUDDY2API_POOL_STRATEGY` | 号池调度策略：`expire_first`（默认，优先最早到期额度）/ `balanced`（均衡负载）/ `credits_first`（优先高余额） |
+| `BUDDY2API_POOL_SESSION_TTL` | 号池会话粘性 TTL 分钟数（默认 `180`，滑动续期） |
+| `BUDDY2API_POOL_MAX_RETRY` | 网关内换号重试上限（默认 `2`，仅对 429/402/401 重试；env 仅接受 >0，如需设 0 请在管理后台调整） |
+| `BUDDY2API_POOL_COOL_MAX_MIN` | 模型冷却截断上限分钟数（默认 `360`） |
+| `BUDDY2API_POOL_PROBE_CRON` | 号池定时探测 cron，6 段含秒（默认 `0 0 0,6,12,18 * * *`） |
 | `BUDDY2API_DATA_DIR` | 数据目录（默认 `./data`） |
 
 指纹头伪装另有 `CB_GATEWAY_USER_AGENT` / `CB_GATEWAY_STAINLESS_OS` 等可选 env（一般无需修改），完整变量见 [.env.example](.env.example)。
@@ -294,9 +330,11 @@ Buddy-2API-Go/
 ├── internal/
 │   ├── config/            # 配置加载（config.json + env 覆盖）
 │   ├── store/             # SQLite 数据层（API Keys / 日志 / 缓存）
-│   ├── auth/              # 凭证：token.json 读写、JWT 解析、OAuth 设备流
-│   ├── upstream/          # 上游客户端：chat 转发、embeddings、billing、checkin、growth（成长任务）、tasks/desktop/web（任务判据上报）、指纹头
-│   ├── proxy/             # /v1/chat/completions 代理（流式透传 + 非流式聚合）与 /v1/embeddings
+│   ├── auth/              # 凭证：token.json 与账号档案读写、凭证包导入导出、JWT 解析、OAuth 设备流
+│   ├── billing/           # 额度包解析与可用余额汇总
+│   ├── pool/              # 多账号号池调度（策略路由、会话粘性、冷却与定时探测）
+│   ├── upstream/          # 上游客户端：chat 转发、embeddings、images、billing、checkin、growth（成长任务）、tasks/desktop/web（任务判据上报）、指纹头
+│   ├── proxy/             # 业务代理：/v1/chat/completions、/v1/embeddings、/v1/images/*、/v1/user/balance、/v1/models、/health
 │   ├── apikey/            # OpenAI 端点 Key 管理（明文存储/随机/校验/限额）
 │   ├── taskops/           # 成长任务编排（扫描 / Auto / AutoAll / Sweep，全局互斥与节流）
 │   ├── admin/             # 管理后台 API（登录/账号/keys/日志/签到/余额/任务/设置）
@@ -309,7 +347,7 @@ Buddy-2API-Go/
 └── go.mod / go.sum
 ```
 
-> `data/` 为运行时自动生成的数据目录，路径说明见上文 [Docker 数据路径](#docker-数据路径重要别挂错)。
+> `data/` 为运行时自动生成的数据目录，路径说明见上文 [Docker 数据路径](#docker-数据路径)。
 
 ## 🛠️ 技术栈
 
